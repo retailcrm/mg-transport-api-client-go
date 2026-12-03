@@ -14,23 +14,34 @@ env:
 jobs:
   golangci:
     name: lint
+    permissions:
+      contents: read
+      pull-requests: read
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out code into the Go module directory
-        uses: actions/checkout@v2
-      - name: Set up latest Go 1.x version
-        uses: actions/setup-go@v2
+        uses: actions/checkout@v4
+      - name: Set up Go for golangci-lint
+        uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version: '1.26.4'
       - name: Get dependencies
         run: |
-          go mod tidy
+          go mod download
       - name: Lint code with golangci-lint
-        uses: golangci/golangci-lint-action@v3
+        uses: golangci/golangci-lint-action@v7
         with:
-          version: v1.55.2
+          version: v2.13.1
           only-new-issues: true
+          args: --output.text.path=stdout --output.code-climate.path=gl-code-quality-report.json ./...
+      - name: Save code quality report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-quality
+          path: gl-code-quality-report.json
+          if-no-files-found: warn
   tests:
     name: Tests
     runs-on: ubuntu-latest
@@ -39,13 +50,13 @@ jobs:
         go-version: ['1.22']
     steps:
       - name: Set up Go ${{ matrix.go-version }}
-        uses: actions/setup-go@v2
+        uses: actions/setup-go@v5
         with:
           go-version: ${{ matrix.go-version }}
       - name: Check out code into the Go module directory
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
       - name: Get dependencies
-        run: go mod tidy
+        run: go mod download
       - name: Tests
         run: go test ./... -v -cpu 2 -timeout 2m -race -cover -coverprofile=coverage.txt -covermode=atomic
       - name: Coverage
